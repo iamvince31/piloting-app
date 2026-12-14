@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { fetchClientBookings, updateBooking } from '../lib/api';
 
 export default function ClientDashboard({ onNavigate, onLogout, currentUser }) {
   const [isLoginMode, setIsLoginMode] = useState(!currentUser);
@@ -8,14 +9,16 @@ export default function ClientDashboard({ onNavigate, onLogout, currentUser }) {
   const [bookings, setBookings] = useState([]);
   const [user, setUser] = useState(currentUser);
 
-  useEffect(() => {
-    if (user) {
-      const savedBookings = localStorage.getItem(`bookings_${user.email}`);
-      if (savedBookings) {
-        setBookings(JSON.parse(savedBookings));
-      }
+  const loadBookings = useCallback(async () => {
+    if (user?.email) {
+      const data = await fetchClientBookings(user.email);
+      setBookings(data);
     }
   }, [user]);
+
+  useEffect(() => {
+    loadBookings();
+  }, [loadBookings]);
 
   const handleLogin = (e) => {
     e.preventDefault();
@@ -126,7 +129,7 @@ export default function ClientDashboard({ onNavigate, onLogout, currentUser }) {
         ) : (
           <div className="grid gap-6">
             {bookings.map((booking) => (
-              <BookingCard key={booking.id} booking={booking} user={user} onStatusChange={() => {}} />
+              <BookingCard key={booking.id} booking={booking} user={user} onStatusChange={loadBookings} />
             ))}
           </div>
         )}
@@ -140,11 +143,8 @@ function BookingCard({ booking, user, onStatusChange }) {
   const [comment, setComment] = useState('');
   const [showRatingForm, setShowRatingForm] = useState(false);
 
-  const handleSubmitRating = () => {
-    const updatedBooking = { ...booking, rating, comment };
-    const bookings = JSON.parse(localStorage.getItem(`bookings_${user.email}`) || '[]');
-    const updated = bookings.map(b => b.id === booking.id ? updatedBooking : b);
-    localStorage.setItem(`bookings_${user.email}`, JSON.stringify(updated));
+  const handleSubmitRating = async () => {
+    await updateBooking(booking.id, user.email, { rating, comment });
     setShowRatingForm(false);
     onStatusChange();
   };

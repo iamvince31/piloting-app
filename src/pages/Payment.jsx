@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { createBooking } from '../lib/api';
 
 export default function Payment({ onNavigate }) {
   const [booking, setBooking] = useState(null);
@@ -26,13 +27,10 @@ export default function Payment({ onNavigate }) {
 
     setIsProcessing(true);
 
-    // Simulate payment processing
-    setTimeout(() => {
+    // Simulate payment processing and save booking
+    setTimeout(async () => {
       if (booking) {
-        // Save the booking with pending status
-        const bookings = JSON.parse(localStorage.getItem(`bookings_${booking.clientEmail}`) || '[]');
-        bookings.push(booking);
-        localStorage.setItem(`bookings_${booking.clientEmail}`, JSON.stringify(bookings));
+        await createBooking(booking);
 
         // Clear pending booking
         localStorage.removeItem('pending_booking');

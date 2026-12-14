@@ -1,4 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import {
+  fetchPilotServices,
+  createService,
+  deleteService,
+  fetchPilotBookings,
+  updateBooking,
+} from '../lib/api';
 
 export default function PilotDashboard({ onNavigate, onLogout, currentUser }) {
   const [isLoginMode, setIsLoginMode] = useState(!currentUser);
@@ -11,31 +18,20 @@ export default function PilotDashboard({ onNavigate, onLogout, currentUser }) {
   const [showServiceForm, setShowServiceForm] = useState(false);
   const [newService, setNewService] = useState({ name: '', price: '' });
 
-  useEffect(() => {
-    if (user) {
-      const savedServices = localStorage.getItem(`services_${user.email}`);
-      if (savedServices) {
-        setServices(JSON.parse(savedServices));
-      }
-      
-      const allBookings = getAllBookings();
-      const pilotBookings = allBookings.filter(b => b.pilotEmail === user.email);
+  const loadPilotData = useCallback(async () => {
+    if (user?.email) {
+      const [pilotServices, pilotBookings] = await Promise.all([
+        fetchPilotServices(user.email),
+        fetchPilotBookings(user.email),
+      ]);
+      setServices(pilotServices);
       setBookings(pilotBookings);
     }
   }, [user]);
 
-  const getAllBookings = () => {
-    let allBookings = [];
-    for (let key in localStorage) {
-      if (key.startsWith('bookings_')) {
-        try {
-          const bookings = JSON.parse(localStorage.getItem(key));
-          allBookings = allBookings.concat(bookings);
-        } catch (e) {}
-      }
-    }
-    return allBookings;
-  };
+  useEffect(() => {
+    loadPilotData();
+  }, [loadPilotData]);
 
   const handleLogin = (e) => {
     e.preventDefault();
@@ -47,69 +43,46 @@ export default function PilotDashboard({ onNavigate, onLogout, currentUser }) {
     setIsLoginMode(false);
   };
 
-  const handleAddService = () => {
+  const handleAddService = async () => {
     if (newService.name && newService.price) {
-      const service = {
-        id: Date.now(),
+      const created = await createService({
         name: newService.name,
-        price: parseFloat(newService.price),
+        price: newService.price,
         pilotEmail: user.email,
-        pilotName: user.name
-      };
-      const updated = [...services, service];
-      setServices(updated);
-      localStorage.setItem(`services_${user.email}`, JSON.stringify(updated));
+        pilotName: user.name,
+      });
+      setServices((prev) => [created, ...prev]);
       setNewService({ name: '', price: '' });
       setShowServiceForm(false);
     }
   };
 
-  const handleDeleteService = (id) => {
-    const updated = services.filter(s => s.id !== id);
-    setServices(updated);
-    localStorage.setItem(`services_${user.email}`, JSON.stringify(updated));
+  const handleDeleteService = async (id) => {
+    await deleteService(id, user.email);
+    setServices((prev) => prev.filter((s) => s.id !== id));
   };
 
-  const handleConfirmPayment = (bookingId) => {
-    let allBookings = getAllBookings();
-    const updated = allBookings.map(b => 
-      b.id === bookingId ? { ...b, status: 'ongoing' } : b
+  const handleConfirmPayment = async (bookingId) => {
+    const target = bookings.find((b) => b.id === bookingId);
+    if (!target) return;
+    await updateBooking(bookingId, target.clientEmail, { status: 'ongoing' });
+    setBookings((prev) =>
+      prev.map((b) => (b.id === bookingId ? { ...b, status: 'ongoing' } : b))
     );
-    
-    for (let key in localStorage) {
-      if (key.startsWith('bookings_')) {
-        localStorage.removeItem(key);
-      }
-    }
-    
-    const clientBookings = updated.filter(b => b.status);
-    if (clientBookings.length > 0) {
-      const clientEmail = clientBookings[0].clientEmail;
-      localStorage.setItem(`bookings_${clientEmail}`, JSON.stringify(clientBookings));
-    }
-    
-    setBookings(updated.filter(b => b.pilotEmail === user.email));
   };
 
-  const handleUploadProof = (bookingId) => {
-    let allBookings = getAllBookings();
-    const updated = allBookings.map(b =>
-      b.id === bookingId ? { ...b, status: 'finished', proofUploaded: true } : b
+  const handleUploadProof = async (bookingId) => {
+    const target = bookings.find((b) => b.id === bookingId);
+    if (!target) return;
+    await updateBooking(bookingId, target.clientEmail, {
+      status: 'finished',
+      proofUploaded: true,
+    });
+    setBookings((prev) =>
+      prev.map((b) =>
+        b.id === bookingId ? { ...b, status: 'finished', proofUploaded: true } : b
+      )
     );
-    
-    for (let key in localStorage) {
-      if (key.startsWith('bookings_')) {
-        localStorage.removeItem(key);
-      }
-    }
-    
-    const clientBookings = updated.filter(b => b.status);
-    if (clientBookings.length > 0) {
-      const clientEmail = clientBookings[0].clientEmail;
-      localStorage.setItem(`bookings_${clientEmail}`, JSON.stringify(clientBookings));
-    }
-    
-    setBookings(updated.filter(b => b.pilotEmail === user.email));
   };
 
   const handleLogoutClick = () => {

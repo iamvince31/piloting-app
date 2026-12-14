@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { fetchAllServices } from '../lib/api';
 
 export default function ServiceSelection({ onNavigate }) {
   const [services, setServices] = useState([]);
@@ -12,17 +13,7 @@ export default function ServiceSelection({ onNavigate }) {
       setCurrentUser(state.currentUser);
     }
 
-    // Load all services from all pilots
-    const allServices = [];
-    for (let key in localStorage) {
-      if (key.startsWith('services_')) {
-        try {
-          const pilotServices = JSON.parse(localStorage.getItem(key));
-          allServices.push(...pilotServices);
-        } catch (e) {}
-      }
-    }
-    setServices(allServices);
+    fetchAllServices().then(setServices);
   }, []);
 
   const handleSelectService = (service) => {
