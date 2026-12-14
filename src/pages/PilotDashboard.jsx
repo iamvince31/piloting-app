@@ -5,13 +5,14 @@ import {
   deleteService,
   fetchPilotBookings,
   updateBooking,
+  loginUser,
 } from '../lib/api';
 
-export default function PilotDashboard({ onNavigate, onLogout, currentUser }) {
-  const [isLoginMode, setIsLoginMode] = useState(!currentUser);
+export default function PilotDashboard({ onNavigate, onLogin, onLogout, currentUser }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
+  const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [user, setUser] = useState(currentUser);
   const [services, setServices] = useState([]);
   const [bookings, setBookings] = useState([]);
@@ -33,14 +34,21 @@ export default function PilotDashboard({ onNavigate, onLogout, currentUser }) {
     loadPilotData();
   }, [loadPilotData]);
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
-    const pilotData = { email, password, name: name || email.split('@')[0] };
-    setUser(pilotData);
-    setEmail('');
-    setPassword('');
-    setName('');
-    setIsLoginMode(false);
+    setError('');
+    setIsSubmitting(true);
+    try {
+      const pilotData = await loginUser({ email, password, role: 'pilot' });
+      setUser(pilotData);
+      setEmail('');
+      setPassword('');
+      onLogin?.(pilotData);
+    } catch (err) {
+      setError(err.message || 'Login failed.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleAddService = async () => {
@@ -87,7 +95,6 @@ export default function PilotDashboard({ onNavigate, onLogout, currentUser }) {
 
   const handleLogoutClick = () => {
     setUser(null);
-    setIsLoginMode(true);
     onLogout();
   };
 
@@ -95,19 +102,18 @@ export default function PilotDashboard({ onNavigate, onLogout, currentUser }) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-purple-500 to-purple-700 flex items-center justify-center p-4">
         <div className="bg-white rounded-lg shadow-xl p-8 w-full max-w-md">
-          <h1 className="text-3xl font-bold text-gray-800 mb-6">Pilot Login</h1>
+          <h1 className="text-3xl font-bold text-gray-800 mb-2">Pilot Login</h1>
+          <p className="text-sm text-gray-500 mb-6">
+            Pilot accounts are created by an administrator. Contact your admin for credentials.
+          </p>
+
+          {error && (
+            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-4 text-sm">
+              {error}
+            </div>
+          )}
           
           <form onSubmit={handleLogin} className="space-y-4">
-            {!isLoginMode && (
-              <input
-                type="text"
-                placeholder="Full Name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
-              />
-            )}
-            
             <input
               type="email"
               placeholder="Email"
@@ -128,9 +134,10 @@ export default function PilotDashboard({ onNavigate, onLogout, currentUser }) {
             
             <button
               type="submit"
-              className="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded-lg transition"
+              disabled={isSubmitting}
+              className="w-full bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white font-bold py-2 px-4 rounded-lg transition"
             >
-              {isLoginMode ? 'Login' : 'Sign Up'}
+              {isSubmitting ? 'Logging in...' : 'Login'}
             </button>
           </form>
 

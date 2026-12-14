@@ -7,7 +7,7 @@ export default function LandingPage({ onNavigate }) {
           Connect with professional pilots for your aviation needs. Book services, make payments, and track your orders in real-time.
         </p>
         
-        <div className="grid md:grid-cols-2 gap-6 max-w-2xl mx-auto">
+        <div className="grid md:grid-cols-3 gap-6 max-w-3xl mx-auto">
           <button
             onClick={() => onNavigate('client-login')}
             className="bg-white text-blue-600 hover:bg-blue-50 font-bold py-4 px-8 rounded-lg shadow-lg transition transform hover:scale-105"
@@ -22,6 +22,14 @@ export default function LandingPage({ onNavigate }) {
           >
             <div className="text-2xl mb-2">✈️</div>
             I'm a Pilot
+          </button>
+
+          <button
+            onClick={() => onNavigate('admin-login')}
+            className="bg-slate-900 text-white hover:bg-slate-800 font-bold py-4 px-8 rounded-lg shadow-lg transition transform hover:scale-105 border border-slate-700"
+          >
+            <div className="text-2xl mb-2">🛡️</div>
+            Admin Portal
           </button>
         </div>
       </div>

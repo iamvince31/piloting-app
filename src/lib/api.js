@@ -1,5 +1,253 @@
 import { supabase, isSupabaseConfigured } from './supabase';
 
+export const DEFAULT_ADMIN = {
+  email: 'admin@pilothub.com',
+  password: 'admin123',
+  name: 'System Admin',
+  role: 'admin',
+};
+
+const LOCAL_USERS_KEY = 'piloter_users';
+
+const mapUserFromDb = (row) => ({
+  id: row.id,
+  email: row.email,
+  name: row.name,
+  role: row.role,
+  createdAt: row.created_at,
+});
+
+function getLocalUsers() {
+  try {
+    return JSON.parse(localStorage.getItem(LOCAL_USERS_KEY) || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalUsers(users) {
+  localStorage.setItem(LOCAL_USERS_KEY, JSON.stringify(users));
+}
+
+export async function seedAdmin() {
+  // Always ensure default admin exists in localStorage fallback
+  const localUsers = getLocalUsers();
+  if (!localUsers.some((u) => u.email.toLowerCase() === DEFAULT_ADMIN.email)) {
+    saveLocalUsers([
+      ...localUsers,
+      {
+        id: 1,
+        ...DEFAULT_ADMIN,
+        createdAt: new Date().toISOString(),
+      },
+    ]);
+  }
+
+  if (isSupabaseConfigured) {
+    const { data: existing, error: selectError } = await supabase
+      .from('users')
+      .select('id')
+      .eq('email', DEFAULT_ADMIN.email)
+      .maybeSingle();
+
+    if (!selectError && !existing) {
+      await supabase.from('users').insert([DEFAULT_ADMIN]);
+    }
+  }
+}
+
+export async function signUpClient({ name, email, password }) {
+  const normalizedEmail = email.trim().toLowerCase();
+  const displayName = name.trim() || normalizedEmail.split('@')[0];
+
+  if (isSupabaseConfigured) {
+    const { data: existing, error: checkError } = await supabase
+      .from('users')
+      .select('id')
+      .eq('email', normalizedEmail)
+      .maybeSingle();
+
+    if (!checkError) {
+      if (existing) {
+        throw new Error('An account with this email already exists.');
+      }
+
+      const { data, error } = await supabase
+        .from('users')
+        .insert([{
+          email: normalizedEmail,
+          password,
+          name: displayName,
+          role: 'client',
+        }])
+        .select('id, email, name, role, created_at')
+        .single();
+
+      if (!error && data) {
+        return mapUserFromDb(data);
+      }
+    }
+    console.warn('Supabase signUpClient fallback to localStorage:', checkError?.message);
+  }
+
+  const users = getLocalUsers();
+  if (users.some((u) => u.email.toLowerCase() === normalizedEmail)) {
+    throw new Error('An account with this email already exists.');
+  }
+
+  const newUser = {
+    id: Date.now(),
+    email: normalizedEmail,
+    password,
+    name: displayName,
+    role: 'client',
+    createdAt: new Date().toISOString(),
+  };
+  saveLocalUsers([...users, newUser]);
+  const { password: _pw, ...safeUser } = newUser;
+  return safeUser;
+}
+
+export async function loginUser({ email, password, role }) {
+  const normalizedEmail = email.trim().toLowerCase();
+
+  if (isSupabaseConfigured) {
+    const { data, error } = await supabase
+      .from('users')
+      .select('id, email, password, name, role, created_at')
+      .eq('email', normalizedEmail)
+      .maybeSingle();
+
+    if (!error) {
+      if (!data || data.password !== password) {
+        throw new Error('Invalid email or password.');
+      }
+      if (role && data.role !== role) {
+        throw new Error(`This account is registered as "${data.role}", not "${role}".`);
+      }
+      return mapUserFromDb(data);
+    }
+    console.warn('Supabase loginUser fallback to localStorage:', error?.message);
+  }
+
+  await seedAdmin();
+  const users = getLocalUsers();
+  const found = users.find((u) => u.email.toLowerCase() === normalizedEmail);
+  if (!found || found.password !== password) {
+    throw new Error('Invalid email or password.');
+  }
+  if (role && found.role !== role) {
+    throw new Error(`This account is registered as "${found.role}", not "${role}".`);
+  }
+  const { password: _pw, ...safeUser } = found;
+  return safeUser;
+}
+
+export async function createPilot({ name, email, password, adminUser }) {
+  if (!adminUser || adminUser.role !== 'admin') {
+    throw new Error('Only an administrator can create pilot accounts.');
+  }
+
+  const normalizedEmail = email.trim().toLowerCase();
+  const displayName = name.trim() || normalizedEmail.split('@')[0];
+
+  if (isSupabaseConfigured) {
+    const { data: existing, error: checkError } = await supabase
+      .from('users')
+      .select('id')
+      .eq('email', normalizedEmail)
+      .maybeSingle();
+
+    if (!checkError) {
+      if (existing) {
+        throw new Error('A user with this email already exists.');
+      }
+
+      const { data, error } = await supabase
+        .from('users')
+        .insert([{
+          email: normalizedEmail,
+          password,
+          name: displayName,
+          role: 'pilot',
+        }])
+        .select('id, email, name, role, created_at')
+        .single();
+
+      if (!error && data) {
+        return mapUserFromDb(data);
+      }
+    }
+    console.warn('Supabase createPilot fallback to localStorage:', checkError?.message);
+  }
+
+  const users = getLocalUsers();
+  if (users.some((u) => u.email.toLowerCase() === normalizedEmail)) {
+    throw new Error('A user with this email already exists.');
+  }
+
+  const newPilot = {
+    id: Date.now(),
+    email: normalizedEmail,
+    password,
+    name: displayName,
+    role: 'pilot',
+    createdAt: new Date().toISOString(),
+  };
+  saveLocalUsers([...users, newPilot]);
+  const { password: _pw, ...safePilot } = newPilot;
+  return safePilot;
+}
+
+export async function fetchUsersByRole(role) {
+  if (isSupabaseConfigured) {
+    const { data, error } = await supabase
+      .from('users')
+      .select('id, email, name, role, created_at')
+      .eq('role', role)
+      .order('created_at', { ascending: false });
+
+    if (!error && data) {
+      return data.map(mapUserFromDb);
+    }
+    console.warn('Supabase fetchUsersByRole fallback to localStorage:', error?.message);
+  }
+
+  return getLocalUsers()
+    .filter((u) => u.role === role)
+    .map(({ password: _pw, ...safe }) => safe);
+}
+
+export async function deleteUser(id, adminUser) {
+  if (!adminUser || adminUser.role !== 'admin') {
+    throw new Error('Only an administrator can delete accounts.');
+  }
+
+  if (isSupabaseConfigured) {
+    const { error } = await supabase.from('users').delete().eq('id', id);
+    if (!error) return;
+    console.warn('Supabase deleteUser fallback to localStorage:', error?.message);
+  }
+
+  const updated = getLocalUsers().filter((u) => u.id !== id);
+  saveLocalUsers(updated);
+}
+
+export async function fetchAllBookings() {
+  if (isSupabaseConfigured) {
+    const { data, error } = await supabase
+      .from('bookings')
+      .select('*')
+      .order('date', { ascending: false });
+
+    if (!error && data) {
+      return data.map(mapBookingFromDb);
+    }
+    console.warn('Supabase fetchAllBookings fallback to localStorage:', error?.message);
+  }
+  return getAllLocalBookings();
+}
+
 const mapServiceFromDb = (row) => ({
   id: row.id,
   name: row.name,

@@ -3,17 +3,20 @@ import './App.css';
 import LandingPage from './pages/LandingPage';
 import ClientDashboard from './pages/ClientDashboard';
 import PilotDashboard from './pages/PilotDashboard';
+import AdminDashboard from './pages/AdminDashboard';
 import ServiceSelection from './pages/ServiceSelection';
 import Payment from './pages/Payment';
 import NotFound from './pages/NotFound';
+import { seedAdmin } from './lib/api';
 
 export default function App() {
   const [currentPage, setCurrentPage] = useState('landing');
   const [userType, setUserType] = useState(null);
   const [currentUser, setCurrentUser] = useState(null);
 
-  // Load from localStorage on mount
+  // Seed default admin and load saved state on mount
   useEffect(() => {
+    seedAdmin();
     const saved = localStorage.getItem('piloter_app_state');
     if (saved) {
       const state = JSON.parse(saved);
@@ -50,6 +53,12 @@ export default function App() {
     setCurrentPage('pilot-dashboard');
   };
 
+  const handleAdminLogin = (adminData) => {
+    setUserType('admin');
+    setCurrentUser(adminData);
+    setCurrentPage('admin-dashboard');
+  };
+
   const renderPage = () => {
     switch (currentPage) {
       case 'landing':
@@ -58,6 +67,8 @@ export default function App() {
         return <ClientDashboard onLogin={handleClientLogin} onNavigate={setCurrentPage} />;
       case 'pilot-login':
         return <PilotDashboard onLogin={handlePilotLogin} onNavigate={setCurrentPage} />;
+      case 'admin-login':
+        return <AdminDashboard onLogin={handleAdminLogin} onNavigate={setCurrentPage} />;
       case 'service-selection':
         return <ServiceSelection onNavigate={setCurrentPage} />;
       case 'payment':
@@ -66,6 +77,8 @@ export default function App() {
         return <ClientDashboard onLogout={handleLogout} onNavigate={setCurrentPage} currentUser={currentUser} />;
       case 'pilot-dashboard':
         return <PilotDashboard onLogout={handleLogout} onNavigate={setCurrentPage} currentUser={currentUser} />;
+      case 'admin-dashboard':
+        return <AdminDashboard onLogout={handleLogout} onNavigate={setCurrentPage} currentUser={currentUser} />;
       default:
         return <NotFound onNavigate={setCurrentPage} />;
     }
