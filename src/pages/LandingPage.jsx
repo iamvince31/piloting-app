@@ -8,13 +8,21 @@ export default function LandingPage({ onNavigate }) {
         </p>
         
         <div className="grid md:grid-cols-3 gap-6 max-w-3xl mx-auto">
-          <button
-            onClick={() => onNavigate('client-login')}
-            className="bg-white text-blue-600 hover:bg-blue-50 font-bold py-4 px-8 rounded-lg shadow-lg transition transform hover:scale-105"
-          >
-            <div className="text-2xl mb-2">👤</div>
-            I'm a Client
-          </button>
+          <div className="bg-white text-blue-600 rounded-lg shadow-lg p-4 flex flex-col justify-between">
+            <button
+              onClick={() => onNavigate('client-login')}
+              className="hover:bg-blue-50 font-bold py-2 px-4 rounded-lg transition"
+            >
+              <div className="text-2xl mb-2">👤</div>
+              Client Login
+            </button>
+            <button
+              onClick={() => onNavigate('client-register')}
+              className="mt-2 text-sm font-semibold text-green-700 hover:text-green-900 underline"
+            >
+              New client? Register
+            </button>
+          </div>
           
           <button
             onClick={() => onNavigate('pilot-login')}

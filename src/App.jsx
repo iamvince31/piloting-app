@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import './App.css';
 import LandingPage from './pages/LandingPage';
+import ClientAuth from './pages/ClientAuth';
 import ClientDashboard from './pages/ClientDashboard';
 import PilotDashboard from './pages/PilotDashboard';
 import AdminDashboard from './pages/AdminDashboard';
@@ -64,7 +65,9 @@ export default function App() {
       case 'landing':
         return <LandingPage onNavigate={setCurrentPage} />;
       case 'client-login':
-        return <ClientDashboard onLogin={handleClientLogin} onNavigate={setCurrentPage} />;
+        return <ClientAuth key="client-login" initialMode="login" onLogin={handleClientLogin} onNavigate={setCurrentPage} />;
+      case 'client-register':
+        return <ClientAuth key="client-register" initialMode="register" onLogin={handleClientLogin} onNavigate={setCurrentPage} />;
       case 'pilot-login':
         return <PilotDashboard onLogin={handlePilotLogin} onNavigate={setCurrentPage} />;
       case 'admin-login':
